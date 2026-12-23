@@ -1,0 +1,67 @@
+project: "Baseline SOFA 2 and Early SOFA 2 Trajectories Stratify Mortality Risk in Older Patients With Sepsis"
+database:
+  name: eicu
+  version: "2.0"
+  host_env: EICU_DB_HOST
+  port_env: EICU_DB_PORT
+  user_env: EICU_DB_USER
+  password_env: EICU_DB_PASSWORD
+  source_schema: public
+
+key_ids:
+  patient: uniquepid
+  hospital_stay: patienthealthsystemstayid
+  icu_stay: patientunitstayid
+
+time_convention:
+  unit: minutes
+  reference: ICU unit admission
+
+cohort_logic:
+  inclusion:
+    - age > 65
+    - first ICU stay per patienthealthsystemstayid
+    - ICU length of stay >= 2 days
+    - final adult sepsis-source membership
+    - sepsis timing within 0-48 hours after ICU admission
+  sofa2_used_for_cohort_exclusion: false
+  final_flow_audit:
+    after_age_first_icu_los_ge_48h: 34481
+    excluded_not_in_final_adult_sepsis_source: 21844
+    final_adult_sepsis_source: 12637
+    excluded_missing_or_out_of_window_sepsis_time: 1200
+    final_validation_admissions: 11437
+
+sofa2_rules:
+  source: "locally derived SOFA/SOFA-2 fields"
+  machine_learning_imputation_for_final_sofa2: false
+  upstream_missing_component_rule: "not fully reconstructable from retained eICU analysis materials"
+  interpretation: >
+    Do not infer that an unavailable source measurement was scored as normal and do not
+    impose a general LOCF/default rule in the public specification. Final derived component
+    completeness and recoverable source-field availability are documented separately.
+
+primary_outcome:
+  name: "in-hospital death within 28 days after ICU admission"
+  event_variable: mortality_28
+  post_discharge_vital_status_available: false
+
+prediction_comparison:
+  evaluated_horizons_days: [3, 7, 14, 21, 28]
+  paired_bootstrap_resamples: 2000
+  bootstrap_unit: "patient"
+  cluster_id: uniquepid
+  fixed_markers_no_refit: true
+
+trajectory_assignment:
+  scaling: "frozen MIMIC day-specific means and SDs"
+  distance: "squared Euclidean"
+  tie_rule: "first center"
+  refit_in_eicu: false
+
+missing_covariates:
+  exclude_above_fraction: 0.30
+  simple_imputation_below_fraction: 0.05
+  missforest_fraction: [0.05, 0.30]
+  missforest_trees: 20
+  missforest_max_iterations: 5

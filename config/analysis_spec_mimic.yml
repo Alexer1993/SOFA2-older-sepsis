@@ -1,0 +1,69 @@
+project:
+  name: "Baseline SOFA 2 and Early SOFA 2 Trajectories Stratify Mortality Risk in Older Patients With Sepsis"
+  database: "MIMIC-IV v3.1"
+  seed: 2026
+
+database:
+  host_env: "MIMIC_DB_HOST"
+  port_env: "MIMIC_DB_PORT"
+  name_env: "MIMIC_DB_NAME"
+  user_env: "MIMIC_DB_USER"
+  password_env: "MIMIC_DB_PASSWORD"
+
+cohort:
+  age: ">65 years"
+  index_time: "ICU admission"
+  first_icu_per_hospitalization: true
+  minimum_icu_length_of_stay_hours: 48
+  sepsis3_window_hours: [0, 48]
+  baseline_sofa2_window_hours: [0, 24]
+  sofa2_used_for_cohort_exclusion: false
+  final_flow_audit:
+    after_age_first_icu_los_ge_48h: 23174
+    excluded_not_meeting_sepsis3_0_48h: 10531
+    final_admissions: 12643
+    unique_patients: 11138
+
+primary_outcome:
+  name: "all-cause mortality within 28 days after ICU admission"
+  event_variable: "icu_28d_death"
+  time_variable: "death_days_from_icu"
+
+prediction_comparison:
+  evaluated_horizons_days: [3, 7, 14, 21, 28]
+  paired_bootstrap_resamples: 2000
+  bootstrap_unit: "patient"
+  fixed_markers_no_refit: true
+
+resampling:
+  unit: "patient"
+  cluster_id: "subject_id"
+  rule: "retain all admissions from each sampled patient"
+  maxstat_bootstrap_resamples: 500
+
+subgroups:
+  prespecified_interactions: 9
+  multiplicity_adjustment: "Benjamini-Hochberg FDR"
+
+trajectory:
+  days: [1, 2, 3]
+  primary_classes: 4
+  random_seed_stability_runs: 200
+  admission_bootstrap_runs: 200
+  principal_cox_covariates:
+    - age
+    - sex
+    - Charlson Comorbidity Index
+    - infection source
+    - sepsis timing relative to ICU admission
+    - ICU admission source
+    - ICU type
+    - lactate
+
+missing_covariates:
+  exclude_above_fraction: 0.30
+  simple_imputation_below_fraction: 0.05
+  missforest_fraction: [0.05, 0.30]
+  missforest_trees: 20
+  missforest_max_iterations: 5
+  final_sofa_columns_imputed_by_covariate_pipeline: false
